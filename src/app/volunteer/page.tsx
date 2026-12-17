@@ -4,7 +4,6 @@ import { useSession } from 'next-auth/react';
 import RequestStudentDeletionModal from '@/components/RequestStudentDeletionModal';
 import VolunteerDeletionTracker from '@/components/volunteer/VolunteerDeletionTracker';
 import VolunteerVerificationModal from '@/components/volunteer/VolunteerVerificationModal';
-import StaffProfileSection from '@/components/StaffProfileSection';
 import { getDesignation } from '@/lib/designations';
 
 export default function VolunteerDashboardPage() {
@@ -130,8 +129,6 @@ export default function VolunteerDashboardPage() {
           🔄 Refresh
         </button>
       </div>
-
-      <StaffProfileSection />
 
       <section aria-label="Your application statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[

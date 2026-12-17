@@ -65,11 +65,23 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.role = (user as any).role;
         token.phone = (user as any).phone;
+      }
+      if (trigger === 'update' && token.id) {
+        const currentUser = await prisma.user.findUnique({
+          where: { id: String(token.id) },
+          select: { fullName: true, email: true, phone: true, role: true, isActive: true },
+        });
+        if (currentUser?.isActive) {
+          token.name = currentUser.fullName;
+          token.email = currentUser.email;
+          token.phone = currentUser.phone;
+          token.role = currentUser.role;
+        }
       }
       return token;
     },

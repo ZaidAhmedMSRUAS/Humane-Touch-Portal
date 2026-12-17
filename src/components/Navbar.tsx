@@ -12,6 +12,7 @@ export default function Navbar() {
   const role = (session?.user as any)?.role;
   const phone = (session?.user as any)?.phone || session?.user?.email;
   const designation = getDesignation(fullName, role, phone);
+  const isStaff = ['ADMIN', 'TRUSTEE', 'VOLUNTEER'].includes(role);
 
   return (
     <nav className="bg-white/95 border-b border-slate-200 sticky top-0 z-40">
@@ -46,6 +47,14 @@ export default function Navbar() {
           <div className="flex items-center space-x-3">
             {session?.user ? (
               <div className="flex items-center space-x-3">
+                {isStaff && (
+                  <Link
+                    href="/profile"
+                    className="px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 rounded-xl transition border border-emerald-100"
+                  >
+                    My Profile
+                  </Link>
+                )}
                 
                 {/* User Pill Badge: [Name] • [Designation] */}
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100/90 border border-slate-200 text-xs font-bold text-slate-800 shadow-sm">

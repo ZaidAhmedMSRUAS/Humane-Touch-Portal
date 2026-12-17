@@ -5,7 +5,6 @@ import PendingDeletionsAdminPanel from '@/components/admin/PendingDeletionsAdmin
 import CertificateModal from '@/components/documents/CertificateModal';
 import AwardLetterModal from '@/components/documents/AwardLetterModal';
 import EditApplicationModal from '@/components/admin/EditApplicationModal';
-import StaffProfileSection from '@/components/StaffProfileSection';
 import { getDesignation } from '@/lib/designations';
 
 export default function AdminDashboardPage() {
@@ -301,8 +300,6 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
-
-      <StaffProfileSection />
 
       {/* Navigation Tabs */}
       <div className="flex gap-2 border-b border-slate-200 pb-3">

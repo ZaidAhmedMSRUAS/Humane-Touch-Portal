@@ -4,7 +4,6 @@ import { useSession } from 'next-auth/react';
 import CertificateModal from '@/components/documents/CertificateModal';
 import AwardLetterModal from '@/components/documents/AwardLetterModal';
 import TrusteeInterviewModal from '@/components/trustee/TrusteeInterviewModal';
-import StaffProfileSection from '@/components/StaffProfileSection';
 import { isSecretaryAccount } from '@/lib/secretaryAccess';
 
 export default function TrusteeDashboardPage() {
@@ -106,8 +105,6 @@ export default function TrusteeDashboardPage() {
           🔄 Refresh Cockpit
         </button>
       </div>
-
-      <StaffProfileSection />
 
       {/* KPI Cards */}
       {loadError && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{loadError}</div>}
