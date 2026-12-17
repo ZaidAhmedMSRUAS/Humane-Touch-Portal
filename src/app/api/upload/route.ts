@@ -25,12 +25,24 @@ export async function POST(req: Request) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
+    const purpose = formData.get('purpose');
 
     if (!file) {
       return NextResponse.json({ error: 'No file received.' }, { status: 400 });
     }
-    if (file.size > 10 * 1024 * 1024) return NextResponse.json({ error: 'File size exceeds the 10 MB limit.' }, { status: 413 });
-    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) return NextResponse.json({ error: 'Only PDF, JPG, and PNG documents are accepted.' }, { status: 415 });
+    const isProfilePhoto = purpose === 'profile-photo';
+    const allowedTypes = isProfilePhoto
+      ? ['image/jpeg', 'image/png', 'image/webp']
+      : ['application/pdf', 'image/jpeg', 'image/png'];
+    const maxFileSize = isProfilePhoto ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size > maxFileSize) {
+      return NextResponse.json({ error: `File size exceeds the ${isProfilePhoto ? '5' : '10'} MB limit.` }, { status: 413 });
+    }
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json({
+        error: isProfilePhoto ? 'Profile photos must be JPG, PNG, or WebP.' : 'Only PDF, JPG, and PNG documents are accepted.',
+      }, { status: 415 });
+    }
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
@@ -39,7 +51,7 @@ export async function POST(req: Request) {
 
     // Upload directly using authenticated Cloudinary SDK
     const uploadRes = await cloudinary.uploader.upload(base64Data, {
-      folder: 'humane-touch-portal/student-documents',
+      folder: isProfilePhoto ? 'humane-touch-portal/staff-profiles' : 'humane-touch-portal/student-documents',
       resource_type: 'auto',
     });
 

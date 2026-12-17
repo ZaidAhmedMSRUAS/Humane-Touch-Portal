@@ -4,6 +4,30 @@ import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
+
+const loginRoles = [
+  {
+    id: 'STUDENT',
+    label: 'Student',
+    icon: <path d="M22 10 12 5 2 10l10 5 10-5ZM6 12v5c3.5 2.7 8.5 2.7 12 0v-5M22 10v6" />,
+  },
+  {
+    id: 'VOLUNTEER',
+    label: 'Volunteer',
+    icon: <path d="M12 21s-8-4.4-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.6-8 11-8 11ZM12 10v8m-4-4h8" />,
+  },
+  {
+    id: 'ADMIN',
+    label: 'Admin',
+    icon: <path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Zm-3 9 2 2 4-4" />,
+  },
+  {
+    id: 'TRUSTEE',
+    label: 'Trustee',
+    icon: <path d="m3 9 9-5 9 5M5 10v8m5-8v8m4-8v8m5-8v8M3 21h18M2 18h20" />,
+  },
+] as const;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -109,6 +133,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-lg bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8">
+        <div className="flex items-center justify-center gap-3 mb-6">
+          <Image src="/logo.png" alt="Humane Touch Trust" width={48} height={48} className="h-12 w-12 object-contain" priority />
+          <div>
+            <p className="text-lg font-black tracking-tight text-slate-900">Humane Touch</p>
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-amber-700">Udaan Scholarship</p>
+          </div>
+        </div>
 
         {/* Top Tab Switcher: Sign In vs New Student Register */}
         <div className="grid grid-cols-2 p-1.5 bg-[#f0f4f9] rounded-2xl mb-6">
@@ -155,29 +186,28 @@ export default function LoginPage() {
               <label className="block text-xs font-bold text-slate-500 tracking-wider">
                 SIGN IN AS ROLE:
               </label>
-              <div className="grid grid-cols-4 p-1.5 bg-[#f0f4f9] rounded-2xl gap-1 items-center">
-                {[
-                  { id: 'STUDENT', label: 'Student', icon: '🎓' },
-                  { id: 'VOLUNTEER', label: 'Volunteer', icon: '🗂️' },
-                  { id: 'ADMIN', label: 'Admin', icon: '⚙️' },
-                  { id: 'TRUSTEE', label: 'Trustee', icon: '🏛️' },
-                ].map((item) => {
+              <div className="grid grid-cols-2 sm:grid-cols-4 p-1.5 bg-[#f0f4f9] rounded-2xl gap-1 items-center">
+                {loginRoles.map((item) => {
                   const isActive = role === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setRole(item.id as any);
+                        setRole(item.id);
                         setErrorMsg(null);
                       }}
-                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                         isActive
-                          ? 'bg-[#111827] text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#111827] text-white shadow-sm ring-1 ring-slate-900'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                       }`}
                     >
-                      <span>{item.icon}</span>
+                      <span className={`grid h-7 w-7 place-items-center rounded-lg ${isActive ? 'bg-white/10' : 'bg-white text-emerald-800'}`}>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                          {item.icon}
+                        </svg>
+                      </span>
                       <span>{item.label}</span>
                     </button>
                   );

@@ -5,6 +5,7 @@ import PendingDeletionsAdminPanel from '@/components/admin/PendingDeletionsAdmin
 import CertificateModal from '@/components/documents/CertificateModal';
 import AwardLetterModal from '@/components/documents/AwardLetterModal';
 import EditApplicationModal from '@/components/admin/EditApplicationModal';
+import StaffProfileSection from '@/components/StaffProfileSection';
 import { getDesignation } from '@/lib/designations';
 
 export default function AdminDashboardPage() {
@@ -57,6 +58,43 @@ export default function AdminDashboardPage() {
   }, []);
 
   const academicYears = [...new Set(applications.map((app) => app.academicYear).filter(Boolean))].sort().reverse();
+  const unassignedCount = applications.filter((app) => !app.assignedVolunteerId).length;
+  const verificationCount = applications.filter((app) => app.status === 'DOC_VERIFICATION').length;
+  const laterStageCount = applications.filter((app) =>
+    ['TRUSTEE_INTERVIEW', 'ADMIN_FINALIZATION', 'APPROVED', 'REJECTED'].includes(app.status)
+  ).length;
+  const workloadByVolunteer = new Map<string, {
+    id: string;
+    fullName: string;
+    applicationCount: number;
+    isActive: boolean;
+  }>();
+  volunteers.forEach((volunteer) => {
+    workloadByVolunteer.set(volunteer.id, {
+      id: volunteer.id,
+      fullName: volunteer.fullName,
+      applicationCount: 0,
+      isActive: true,
+    });
+  });
+  applications.forEach((app) => {
+    if (!app.assignedVolunteerId) return;
+    const workload = workloadByVolunteer.get(app.assignedVolunteerId);
+    if (workload) {
+      workload.applicationCount += 1;
+    } else {
+      workloadByVolunteer.set(app.assignedVolunteerId, {
+        id: app.assignedVolunteerId,
+        fullName: app.assignedVolunteer?.fullName || 'Inactive volunteer',
+        applicationCount: 1,
+        isActive: false,
+      });
+    }
+  });
+  const volunteerWorkload = Array.from(workloadByVolunteer.values()).sort((a, b) =>
+    a.fullName.localeCompare(b.fullName)
+  );
+  const maxVolunteerWorkload = Math.max(1, ...volunteerWorkload.map((volunteer) => volunteer.applicationCount));
   const visibleApplications = applications.filter((app) => {
     const matchesYear = !selectedAcademicYear || (selectedAcademicYear === '__unassigned__' ? !app.academicYear : app.academicYear === selectedAcademicYear);
     const matchesType = !selectedApplicationType || (selectedApplicationType === '__unassigned__' ? !app.applicationType : app.applicationType === selectedApplicationType);
@@ -111,16 +149,32 @@ export default function AdminDashboardPage() {
   };
 
   const handleAssignVolunteer = async (applicationId: string, volunteerId: string) => {
+    const application = applications.find((item) => item.id === applicationId);
+    const selectedVolunteer = volunteers.find((item) => item.id === volunteerId);
+    const currentVolunteer = application?.assignedVolunteer?.fullName || 'the current volunteer';
+    const actionText = application?.assignedVolunteerId ? 'Reassign' : 'Assign';
+    if (
+      application?.assignedVolunteerId &&
+      application.assignedVolunteerId !== volunteerId &&
+      !window.confirm(`Reassign ${application.referenceNumber || 'this application'} from ${currentVolunteer} to ${selectedVolunteer?.fullName || 'this volunteer'}?`)
+    ) {
+      return;
+    }
+
     try {
-      const res = await fetch('/api/admin/actions', {
+      const res = await fetch('/api/admin/assign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ASSIGN_VOLUNTEER', applicationId, volunteerId }),
+        body: JSON.stringify({ applicationId, volunteerId }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert('Volunteer assigned successfully');
-        fetchAdminData();
+        if (application?.assignedVolunteerId) {
+          alert(`${application.referenceNumber || 'Application'} reassigned to ${selectedVolunteer?.fullName || 'the selected volunteer'}.`);
+        } else {
+          alert(`${actionText}ed successfully`);
+        }
+        await fetchAdminData();
       } else {
         alert(data.error || 'Failed to assign volunteer');
       }
@@ -248,6 +302,8 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      <StaffProfileSection />
+
       {/* Navigation Tabs */}
       <div className="flex gap-2 border-b border-slate-200 pb-3">
         <button
@@ -278,6 +334,50 @@ export default function AdminDashboardPage() {
 
       {/* Applications & Documents List */}
       {activeTab === 'applications' && (
+        <div className="space-y-5">
+        <section aria-label="Application statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Total applications', value: applications.length, tone: 'text-slate-900' },
+            { label: 'Awaiting assignment', value: unassignedCount, tone: 'text-amber-800' },
+            { label: 'In volunteer verification', value: verificationCount, tone: 'text-blue-800' },
+            { label: 'Past volunteer stage', value: laterStageCount, tone: 'text-emerald-800' },
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500">{stat.label}</p>
+              <p className={`mt-1 text-2xl font-black ${stat.tone}`}>{stat.value}</p>
+            </div>
+          ))}
+        </section>
+
+        <section aria-label="Volunteer application workload" className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Volunteer workload</h3>
+              <p className="text-[11px] text-slate-500 mt-1">Current applications assigned to each active volunteer</p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{volunteers.length} active volunteers</span>
+          </div>
+          {volunteerWorkload.length === 0 ? (
+            <p className="text-xs text-slate-500">No active volunteers.</p>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+              {volunteerWorkload.map((volunteer) => (
+                <div key={volunteer.id}>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="font-semibold text-slate-700">
+                      {volunteer.fullName}{!volunteer.isActive && <span className="ml-1 text-[10px] text-slate-400">(inactive)</span>}
+                    </span>
+                    <span className="font-black text-slate-900">{volunteer.applicationCount}</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-amber-500" style={{ width: `${(volunteer.applicationCount / maxVolunteerWorkload) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-4">
             <div>
@@ -352,14 +452,14 @@ export default function AdminDashboardPage() {
                         <td className="py-3 px-3">
                           <select
                             value={app.assignedVolunteerId || ''}
-                            disabled={!!app.assignedVolunteerId || app.status !== 'SUBMITTED'}
+                            disabled={!['SUBMITTED', 'DOC_VERIFICATION'].includes(app.status)}
                             onChange={(e) => handleAssignVolunteer(app.id, e.target.value)}
                             className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold disabled:opacity-70"
                           >
-                            <option value="">Unassigned</option>
+                            <option value="" disabled>{app.assignedVolunteerId ? 'Select volunteer' : 'Unassigned'}</option>
                             {volunteers.map((v) => (
                               <option key={v.id} value={v.id}>
-                                {v.fullName}
+                                {v.fullName} ({applications.filter((item) => item.assignedVolunteerId === v.id).length})
                               </option>
                             ))}
                           </select>
@@ -447,6 +547,7 @@ export default function AdminDashboardPage() {
               </table>
             </div>
           )}
+        </div>
         </div>
       )}
 

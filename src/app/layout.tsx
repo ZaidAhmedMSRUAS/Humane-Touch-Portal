@@ -6,6 +6,11 @@ import Navbar from "@/components/Navbar";
 export const metadata: Metadata = {
   title: "Humane Touch Trust • Udaan Scholarship Platform",
   description: "Higher education merit-cum-means scholarship management system",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

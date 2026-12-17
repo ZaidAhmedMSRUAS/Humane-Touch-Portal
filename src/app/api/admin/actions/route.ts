@@ -36,7 +36,12 @@ export async function GET() {
       }),
       prisma.user.findMany({
         where: { role: UserRole.VOLUNTEER, isActive: true },
-        select: { id: true, fullName: true, phone: true },
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          _count: { select: { assignedApplications: true } },
+        },
         orderBy: { fullName: 'asc' },
       }),
       prisma.user.findMany({
@@ -123,13 +128,17 @@ export async function POST(req: Request) {
       const current = await prisma.application.findUnique({ where: { id: applicationId } });
       const volunteer = await prisma.user.findFirst({ where: { id: volunteerId, role: UserRole.VOLUNTEER, isActive: true } });
       if (!current || !volunteer) return NextResponse.json({ error: 'Application or active volunteer not found.' }, { status: 404 });
-      if (current.assignedVolunteerId && current.assignedVolunteerId !== volunteerId) return NextResponse.json({ error: 'This application is already assigned to another volunteer.' }, { status: 409 });
-      if (current.status !== 'SUBMITTED' && current.assignedVolunteerId !== volunteerId) return NextResponse.json({ error: 'Assignment is locked after verification begins.' }, { status: 409 });
+      if (current.assignedVolunteerId === volunteerId) {
+        return NextResponse.json({ success: true, application: current });
+      }
+      if (current.status !== 'SUBMITTED' && current.status !== 'DOC_VERIFICATION') {
+        return NextResponse.json({ error: 'Applications can only be reassigned before trustee review begins.' }, { status: 409 });
+      }
       const updated = await prisma.application.update({
         where: { id: applicationId },
         data: {
           assignedVolunteerId: volunteerId,
-          status: 'DOC_VERIFICATION',
+          ...(current.status === 'SUBMITTED' ? { status: 'DOC_VERIFICATION' } : {}),
         },
       });
       return NextResponse.json({ success: true, application: updated });

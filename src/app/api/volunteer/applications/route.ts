@@ -52,6 +52,7 @@ export async function GET() {
             phone: true,
           },
         },
+        verificationReport: { select: { id: true } },
       },
       orderBy: { createdAt: 'desc' },
     });

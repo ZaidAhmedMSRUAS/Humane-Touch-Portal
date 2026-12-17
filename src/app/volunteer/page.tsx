@@ -1,17 +1,27 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import RequestStudentDeletionModal from '@/components/RequestStudentDeletionModal';
 import VolunteerDeletionTracker from '@/components/volunteer/VolunteerDeletionTracker';
 import VolunteerVerificationModal from '@/components/volunteer/VolunteerVerificationModal';
+import StaffProfileSection from '@/components/StaffProfileSection';
+import { getDesignation } from '@/lib/designations';
 
 export default function VolunteerDashboardPage() {
+  const { data: session } = useSession();
   const [applications, setApplications] = useState<any[]>([]);
+  const [volunteers, setVolunteers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [forwardTargets, setForwardTargets] = useState<Record<string, string>>({});
+  const [forwardingApplicationId, setForwardingApplicationId] = useState<string | null>(null);
 
   // Modals state
   const [selectedAppForVerification, setSelectedAppForVerification] = useState<any | null>(null);
   const [selectedStudentForDeletion, setSelectedStudentForDeletion] = useState<any | null>(null);
+  const isHeadCoordinator =
+    getDesignation(session?.user || {}) === 'Head Volunteer Coordinator';
+  const currentUserId = (session?.user as any)?.id;
 
   const fetchApplications = async () => {
     setLoading(true);
@@ -31,6 +41,57 @@ export default function VolunteerDashboardPage() {
   useEffect(() => {
     fetchApplications();
   }, []);
+
+  useEffect(() => {
+    if (!isHeadCoordinator) return;
+    fetch('/api/admin/volunteers')
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not load active volunteers.');
+        setVolunteers(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.error('Error fetching volunteers for forwarding:', error);
+        alert(error.message || 'Could not load active volunteers.');
+      });
+  }, [isHeadCoordinator]);
+
+  const forwardApplication = async (app: any) => {
+    const volunteerId = forwardTargets[app.id];
+    const target = volunteers.find((volunteer) => volunteer.id === volunteerId);
+    if (!target) {
+      alert('Select an active volunteer first.');
+      return;
+    }
+    if (!window.confirm(`Forward ${app.referenceNumber || 'this application'} to ${target.fullName}? It will be removed from your assigned list.`)) {
+      return;
+    }
+
+    setForwardingApplicationId(app.id);
+    try {
+      const res = await fetch('/api/admin/assign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId: app.id, volunteerId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not forward application.');
+      setForwardTargets((current) => {
+        const updated = { ...current };
+        delete updated[app.id];
+        return updated;
+      });
+      await fetchApplications();
+    } catch (error: any) {
+      alert(error.message || 'Could not forward application.');
+    } finally {
+      setForwardingApplicationId(null);
+    }
+  };
+
+  const pendingVerificationCount = applications.filter((app) => app.status === 'DOC_VERIFICATION').length;
+  const verifiedCount = applications.filter((app) => Boolean(app.verificationReport)).length;
+  const pendingPayeeCount = applications.filter((app) => !app.chequeInFavourOf).length;
 
   const visibleApplications = applications.filter((app) => {
     const query = searchQuery.trim().toLowerCase();
@@ -69,6 +130,22 @@ export default function VolunteerDashboardPage() {
           🔄 Refresh
         </button>
       </div>
+
+      <StaffProfileSection />
+
+      <section aria-label="Your application statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'Assigned to you', value: applications.length, tone: 'text-slate-900' },
+          { label: 'Awaiting verification', value: pendingVerificationCount, tone: 'text-amber-800' },
+          { label: 'Verification reports', value: verifiedCount, tone: 'text-emerald-800' },
+          { label: 'Payee details pending', value: pendingPayeeCount, tone: 'text-blue-800' },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-[10px] font-black uppercase tracking-wide text-slate-500">{stat.label}</p>
+            <p className={`mt-1 text-2xl font-black ${stat.tone}`}>{stat.value}</p>
+          </div>
+        ))}
+      </section>
 
       {/* Applications List Table */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
@@ -109,6 +186,7 @@ export default function VolunteerDashboardPage() {
                   <th className="py-3 px-3">Course & College</th>
                   <th className="py-3 px-3">Cheque Payee (In Favour Of)</th>
                   <th className="py-3 px-3">Verification Status</th>
+                  {isHeadCoordinator && <th className="py-3 px-3">Forward to volunteer</th>}
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -148,6 +226,33 @@ export default function VolunteerDashboardPage() {
                         </span>
                       )}
                     </td>
+                    {isHeadCoordinator && (
+                      <td className="py-3.5 px-3">
+                        <div className="flex min-w-56 gap-2">
+                          <select
+                            aria-label={`Select volunteer for ${app.referenceNumber || 'application'}`}
+                            value={forwardTargets[app.id] || ''}
+                            onChange={(event) => setForwardTargets((current) => ({ ...current, [app.id]: event.target.value }))}
+                            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[11px]"
+                          >
+                            <option value="">Select volunteer</option>
+                            {volunteers.filter((volunteer) => volunteer.id !== currentUserId).map((volunteer) => (
+                              <option key={volunteer.id} value={volunteer.id}>
+                                {volunteer.fullName} ({volunteer._count?.assignedApplications ?? 0})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => forwardApplication(app)}
+                            disabled={!forwardTargets[app.id] || forwardingApplicationId === app.id || !['SUBMITTED', 'DOC_VERIFICATION'].includes(app.status)}
+                            className="rounded-lg bg-indigo-700 px-2 py-1 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {forwardingApplicationId === app.id ? 'Forwarding…' : 'Forward'}
+                          </button>
+                        </div>
+                      </td>
+                    )}
                     <td className="py-3.5 px-3 text-right space-x-1.5">
                       {/* 1. Verification & Cheque Payee Button */}
                       <button
