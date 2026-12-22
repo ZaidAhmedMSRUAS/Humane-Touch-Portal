@@ -58,15 +58,15 @@ export default function Navbar() {
                 )}
                 
                 {/* User Pill Badge: [Name] • [Designation] */}
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100/90 border border-slate-200 text-xs font-bold text-slate-800 shadow-sm">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100/90 border border-slate-200 text-xs font-bold text-slate-800 shadow-sm">
                   {isStaff && profilePhotoUrl ? (
                     <img
                       src={profilePhotoUrl}
                       alt={`${fullName} profile`}
-                      className="h-6 w-6 rounded-full border border-slate-200 object-cover"
+                      className="h-10 w-10 rounded-full border border-slate-200 object-cover"
                     />
                   ) : (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-800">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-sm font-black text-emerald-800">
                       {fullName.charAt(0).toUpperCase()}
                     </span>
                   )}

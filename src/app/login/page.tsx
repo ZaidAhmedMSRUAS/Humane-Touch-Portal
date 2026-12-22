@@ -67,9 +67,7 @@ export default function LoginPage() {
 
       if (res?.error) {
         setErrorMsg(
-          role === 'ADMIN'
-            ? 'No active ADMIN profile found for this mobile number or incorrect password.'
-            : res.error
+          "We couldn't sign you in. Check that your mobile number and password are correct and that you selected the right account type. If your account is awaiting approval, contact an administrator."
         );
       } else if (res?.ok) {
         if (role === 'ADMIN') router.push('/admin');
