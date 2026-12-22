@@ -60,6 +60,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           role: user.role,
           phone: user.phone,
+          profilePhotoUrl: user.profilePhotoUrl,
         };
       },
     }),
@@ -70,17 +71,19 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = (user as any).role;
         token.phone = (user as any).phone;
+        token.profilePhotoUrl = (user as any).profilePhotoUrl;
       }
       if (trigger === 'update' && token.id) {
         const currentUser = await prisma.user.findUnique({
           where: { id: String(token.id) },
-          select: { fullName: true, email: true, phone: true, role: true, isActive: true },
+          select: { fullName: true, email: true, phone: true, role: true, profilePhotoUrl: true, isActive: true },
         });
         if (currentUser?.isActive) {
           token.name = currentUser.fullName;
           token.email = currentUser.email;
           token.phone = currentUser.phone;
           token.role = currentUser.role;
+          token.profilePhotoUrl = currentUser.profilePhotoUrl;
         }
       }
       return token;
@@ -90,6 +93,7 @@ export const authOptions: NextAuthOptions = {
         (session.user as any).id = token.id;
         (session.user as any).role = token.role;
         (session.user as any).phone = token.phone;
+        (session.user as any).profilePhotoUrl = token.profilePhotoUrl;
       }
       return session;
     },

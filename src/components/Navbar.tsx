@@ -11,6 +11,7 @@ export default function Navbar() {
   const fullName = session?.user?.name || 'Staff Member';
   const role = (session?.user as any)?.role;
   const phone = (session?.user as any)?.phone || session?.user?.email;
+  const profilePhotoUrl = (session?.user as any)?.profilePhotoUrl as string | null | undefined;
   const designation = getDesignation(fullName, role, phone);
   const isStaff = ['ADMIN', 'TRUSTEE', 'VOLUNTEER'].includes(role);
 
@@ -58,7 +59,17 @@ export default function Navbar() {
                 
                 {/* User Pill Badge: [Name] • [Designation] */}
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100/90 border border-slate-200 text-xs font-bold text-slate-800 shadow-sm">
-                  <span>🎴</span>
+                  {isStaff && profilePhotoUrl ? (
+                    <img
+                      src={profilePhotoUrl}
+                      alt={`${fullName} profile`}
+                      className="h-6 w-6 rounded-full border border-slate-200 object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-800">
+                      {fullName.charAt(0).toUpperCase()}
+                    </span>
+                  )}
                   <span className="font-extrabold text-slate-900">{fullName}</span>
                   <span className="text-slate-400 font-normal">•</span>
                   <span className="font-semibold text-amber-700">{designation}</span>
