@@ -10,11 +10,9 @@ interface Props {
 export default function TrusteeInterviewModal({ app, onClose, onSuccess }: Props) {
   const [trusteeName, setTrusteeName] = useState('Tazaiyun Oomer');
   const [interviewScore, setInterviewScore] = useState('85');
-  const [sanctionedAmount, setSanctionedAmount] = useState(
-    String(app.sanctionedAmount || app.annualTuitionFee || 50000)
-  );
+  const [sanctionedAmount, setSanctionedAmount] = useState('');
   const [interviewNotes, setInterviewNotes] = useState(
-    'Candidate verified in person. Demonstrated strong academic dedication and genuine financial need. Recommended for full tuition grant.'
+    'Candidate verified in person. Record interview observations and recommendation.'
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +150,8 @@ export default function TrusteeInterviewModal({ app, onClose, onSuccess }: Props
             <input
               type="number"
               required
+              min="0.01"
+              step="0.01"
               placeholder="e.g. 50000"
               value={sanctionedAmount}
               onChange={(e) => setSanctionedAmount(e.target.value)}

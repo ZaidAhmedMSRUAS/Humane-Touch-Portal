@@ -78,6 +78,7 @@ model Application {
   id                         String                @id @default(cuid())
   referenceNumber            String?               @unique
   academicYear               String?
+  sponsor                    String?
   applicationType            ApplicationType?
   studentId                  String
   student                    User                  @relation("StudentApplications", fields: [studentId], references: [id])
@@ -126,6 +127,17 @@ model Application {
   updatedAt                  DateTime              @updatedAt
 
   @@index([aadhaarNumber])
+}
+
+model BlockedStudent {
+  id            String   @id @default(cuid())
+  aadhaarNumber String   @unique
+  studentName   String
+  reason        String
+  blockedBy     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
 }
 
 model VerificationReport {

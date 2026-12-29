@@ -12,6 +12,7 @@ export default function AdminDashboardPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [volunteers, setVolunteers] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [blockedStudents, setBlockedStudents] = useState<any[]>([]);
   const [academicYearRecords, setAcademicYearRecords] = useState<{ id: string; year: string; isActive: boolean }[]>([]);
   const [academicYearStart, setAcademicYearStart] = useState('');
   const [academicYearSaving, setAcademicYearSaving] = useState(false);
@@ -48,6 +49,7 @@ export default function AdminDashboardPage() {
         setApplications(data.applications || []);
         setVolunteers(data.volunteers || []);
         setUsers(data.users || []);
+        setBlockedStudents(data.blockedStudents || []);
       }
     } catch (err) {
       console.error('Error fetching admin data:', err);
@@ -148,6 +150,7 @@ export default function AdminDashboardPage() {
       { label: 'Reference ID', value: (app) => app.referenceNumber },
       { label: 'Academic Year', value: (app) => app.academicYear },
       { label: 'Application Type', value: (app) => app.applicationType },
+      { label: 'Sponsor', value: (app) => app.sponsor },
       { label: 'Student Name', value: (app) => app.student?.fullName || app.studentName },
       { label: 'Phone', value: (app) => app.student?.phone || app.studentPhone },
       { label: 'Email', value: (app) => app.student?.email },
@@ -250,6 +253,10 @@ export default function AdminDashboardPage() {
   const handleSaveCheque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chequeModalApp) return;
+    if (!sanctionedAmountInput || !Number.isFinite(Number(sanctionedAmountInput)) || Number(sanctionedAmountInput) <= 0) {
+      alert('Enter a positive sanctioned amount.');
+      return;
+    }
 
     setActionLoading(true);
     try {
@@ -261,7 +268,7 @@ export default function AdminDashboardPage() {
           applicationId: chequeModalApp.id,
           chequeNumber: chequeNumberInput,
           chequeInFavourOf: chequePayeeInput,
-          sanctionedAmount: Number(sanctionedAmountInput) || chequeModalApp.annualTuitionFee,
+          sanctionedAmount: Number(sanctionedAmountInput),
           status: 'APPROVED',
         }),
       });
@@ -277,6 +284,45 @@ export default function AdminDashboardPage() {
       alert(err.message || 'Error occurred');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const updateApplicationSponsor = async (applicationId: string, sponsor: string) => {
+    try {
+      const res = await fetch('/api/admin/actions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'UPDATE_SPONSOR', applicationId, sponsor: sponsor || null }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not update sponsor.');
+      await fetchAdminData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not update sponsor.');
+    }
+  };
+
+  const setStudentBlocked = async (app: any) => {
+    const existing = blockedStudents.find((item) => item.aadhaarNumber === app.aadhaarNumber);
+    if (existing) {
+      if (!window.confirm(`Unblock ${app.student?.fullName || 'this student'}?`)) return;
+    }
+    const reason = existing ? '' : window.prompt(`Reason for blocking ${app.student?.fullName || 'this student'}:`);
+    if (!existing && !reason?.trim()) return;
+
+    try {
+      const res = await fetch('/api/admin/actions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(existing
+          ? { action: 'UNBLOCK_STUDENT', aadhaarNumber: app.aadhaarNumber }
+          : { action: 'BLOCK_STUDENT', applicationId: app.id, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not update blocked-student status.');
+      await fetchAdminData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not update blocked-student status.');
     }
   };
 
@@ -385,6 +431,7 @@ export default function AdminDashboardPage() {
             { label: 'Awaiting assignment', value: unassignedCount, tone: 'text-amber-800' },
             { label: 'In volunteer verification', value: verificationCount, tone: 'text-blue-800' },
             { label: 'Past volunteer stage', value: laterStageCount, tone: 'text-emerald-800' },
+            { label: 'Blocked-student alerts', value: applications.filter((app) => blockedStudents.some((item) => item.aadhaarNumber === app.aadhaarNumber)).length, tone: 'text-rose-800' },
           ].map((stat) => (
             <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-[10px] font-black uppercase tracking-wide text-slate-500">{stat.label}</p>
@@ -470,6 +517,7 @@ export default function AdminDashboardPage() {
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Student</th>
                     <th className="py-3 px-3">Course & College</th>
+                    <th className="py-3 px-3">Sponsor / Alert</th>
                     <th className="py-3 px-3">Volunteer</th>
                     <th className="py-3 px-3">Cheque Details</th>
                     <th className="py-3 px-3">Status</th>
@@ -479,6 +527,7 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-slate-100">
                   {visibleApplications.map((app) => {
                     const isApproved = app.status === 'APPROVED';
+                    const blockedStudent = blockedStudents.find((item) => item.aadhaarNumber === app.aadhaarNumber);
 
                     return (
                       <tr key={app.id} className="hover:bg-slate-50/60 transition">
@@ -492,6 +541,24 @@ export default function AdminDashboardPage() {
                         <td className="py-3 px-3">
                           <div className="font-semibold text-slate-800">{app.courseName}</div>
                           <div className="text-[11px] text-slate-400">{app.collegeName}</div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <select
+                            aria-label={`Sponsor for ${app.referenceNumber || app.student?.fullName}`}
+                            value={app.sponsor || ''}
+                            onChange={(event) => void updateApplicationSponsor(app.id, event.target.value)}
+                            className="mb-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-xs font-semibold"
+                          >
+                            <option value="">Mark sponsor</option>
+                            <option value="Rotary">Rotary</option>
+                            <option value="RISE">RISE</option>
+                            <option value="Humane Touch">Humane Touch</option>
+                          </select>
+                          {blockedStudent && (
+                            <p role="alert" title={blockedStudent.reason} className="text-[10px] font-bold text-rose-700">
+                              Blocked student: {blockedStudent.reason}
+                            </p>
+                          )}
                         </td>
                         <td className="py-3 px-3">
                           <select
@@ -542,6 +609,13 @@ export default function AdminDashboardPage() {
                             >
                               ✏️ Edit
                             </button>
+                            <button
+                              onClick={() => void setStudentBlocked(app)}
+                              disabled={!app.aadhaarNumber}
+                              className={`px-2.5 py-1.5 font-bold rounded-lg text-[11px] border transition cursor-pointer disabled:opacity-50 ${blockedStudent ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'}`}
+                            >
+                              {blockedStudent ? 'Unblock student' : 'Block student'}
+                            </button>
 
                             {app.status === 'ADMIN_FINALIZATION' && <>
                               <button onClick={() => finalizeApplication(app.id, 'APPROVED')} className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px]">Finalize approval</button>
@@ -554,7 +628,7 @@ export default function AdminDashboardPage() {
                                 setChequeModalApp(app);
                                 setChequeNumberInput(app.chequeNumber || '');
                                 setChequePayeeInput(app.chequeInFavourOf || app.collegeName || '');
-                                setSanctionedAmountInput(String(app.sanctionedAmount || app.annualTuitionFee || ''));
+                                setSanctionedAmountInput(String(app.sanctionedAmount || ''));
                               }}
                               className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg text-[11px] border border-slate-300 transition cursor-pointer"
                             >
@@ -839,6 +913,8 @@ export default function AdminDashboardPage() {
                 <input
                   type="number"
                   required
+                  min="0.01"
+                  step="0.01"
                   placeholder="e.g. 25000"
                   value={sanctionedAmountInput}
                   onChange={(e) => setSanctionedAmountInput(e.target.value)}

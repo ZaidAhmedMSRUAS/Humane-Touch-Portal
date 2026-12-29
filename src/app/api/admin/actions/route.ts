@@ -12,7 +12,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Admin authorization required.' }, { status: 403 });
     }
 
-    const [applications, volunteers, users] = await Promise.all([
+    const [applications, volunteers, users, blockedStudents] = await Promise.all([
       prisma.application.findMany({
         include: {
           student: {
@@ -48,9 +48,10 @@ export async function GET() {
         select: { id: true, fullName: true, phone: true, email: true, role: true, isActive: true, createdAt: true },
         orderBy: { role: 'asc' },
       }),
+      prisma.blockedStudent.findMany({ orderBy: { createdAt: 'desc' } }),
     ]);
 
-    return NextResponse.json({ success: true, applications, volunteers, users });
+    return NextResponse.json({ success: true, applications, volunteers, users, blockedStudents });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch admin data' }, { status: 500 });
   }
@@ -147,15 +148,70 @@ export async function POST(req: Request) {
     // 3. UPDATE CHEQUE DETAILS
     if (action === 'UPDATE_CHEQUE') {
       const { applicationId, chequeNumber, chequeInFavourOf, sanctionedAmount } = body;
+      const amount = Number(sanctionedAmount);
+      if (!applicationId || !Number.isFinite(amount) || amount <= 0) {
+        return NextResponse.json({ error: 'Enter a positive sanctioned amount.' }, { status: 400 });
+      }
       const updated = await prisma.application.update({
         where: { id: applicationId },
         data: {
           ...(chequeNumber !== undefined && { chequeNumber: chequeNumber.trim() }),
           ...(chequeInFavourOf !== undefined && { chequeInFavourOf: chequeInFavourOf.trim() }),
-          ...(sanctionedAmount !== undefined && { sanctionedAmount: Number(sanctionedAmount) }),
+          sanctionedAmount: amount,
         },
       });
       return NextResponse.json({ success: true, application: updated });
+    }
+
+    if (action === 'UPDATE_SPONSOR') {
+      const { applicationId, sponsor } = body;
+      const sponsors = ['Rotary', 'RISE', 'Humane Touch'];
+      if (!applicationId || (sponsor !== null && !sponsors.includes(sponsor))) {
+        return NextResponse.json({ error: 'Choose a valid sponsor.' }, { status: 400 });
+      }
+      const updated = await prisma.application.update({
+        where: { id: applicationId },
+        data: { sponsor },
+      });
+      return NextResponse.json({ success: true, application: updated });
+    }
+
+    if (action === 'BLOCK_STUDENT') {
+      const { applicationId, reason } = body;
+      if (!applicationId || typeof reason !== 'string' || !reason.trim()) {
+        return NextResponse.json({ error: 'A reason is required to block a student.' }, { status: 400 });
+      }
+      const application = await prisma.application.findUnique({
+        where: { id: applicationId },
+        select: { aadhaarNumber: true, student: { select: { fullName: true } } },
+      });
+      if (!application?.aadhaarNumber) {
+        return NextResponse.json({ error: 'This application has no Aadhaar number on record.' }, { status: 400 });
+      }
+      const blockedStudent = await prisma.blockedStudent.upsert({
+        where: { aadhaarNumber: application.aadhaarNumber },
+        create: {
+          aadhaarNumber: application.aadhaarNumber,
+          studentName: application.student.fullName,
+          reason: reason.trim(),
+          blockedBy: String((session.user as { id?: string }).id || 'ADMIN'),
+        },
+        update: {
+          studentName: application.student.fullName,
+          reason: reason.trim(),
+          blockedBy: String((session.user as { id?: string }).id || 'ADMIN'),
+        },
+      });
+      return NextResponse.json({ success: true, blockedStudent });
+    }
+
+    if (action === 'UNBLOCK_STUDENT') {
+      const { aadhaarNumber } = body;
+      if (typeof aadhaarNumber !== 'string' || !/^\d{12}$/.test(aadhaarNumber)) {
+        return NextResponse.json({ error: 'A valid Aadhaar number is required.' }, { status: 400 });
+      }
+      await prisma.blockedStudent.delete({ where: { aadhaarNumber } });
+      return NextResponse.json({ success: true });
     }
 
     if (action === 'FINALIZE_APPLICATION') {

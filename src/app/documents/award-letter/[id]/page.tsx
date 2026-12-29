@@ -29,7 +29,7 @@ export default async function AwardLetterPage({ params }: Props) {
     year: 'numeric',
   });
 
-  const amount = application.sanctionedAmount || application.annualTuitionFee || 0;
+  const amount = application.sanctionedAmount || 0;
   const academicYearReference = application.academicYear ? academicYearForReference(application.academicYear) : '';
   const academicYear = academicYearReference ? academicYearReference.replace('-', ' – ') : 'Not recorded';
 

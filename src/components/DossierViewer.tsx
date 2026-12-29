@@ -8,9 +8,7 @@ interface DossierProps {
 }
 
 export default function DossierViewer({ application, onSanctionDecision }: DossierProps) {
-  const [sanctionAmt, setSanctionAmt] = React.useState<number>(
-    Number(application.sanctionedAmount) || Number(application.annualTuitionFee)
-  );
+  const [sanctionAmt, setSanctionAmt] = React.useState('');
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
@@ -95,20 +93,23 @@ export default function DossierViewer({ application, onSanctionDecision }: Dossi
           <label className="block text-xs font-semibold text-slate-300 mb-1">Grant Sanction Amount (₹)</label>
           <input
             type="number"
+            min="0.01"
+            step="0.01"
             value={sanctionAmt}
-            onChange={(e) => setSanctionAmt(Number(e.target.value))}
+            onChange={(e) => setSanctionAmt(e.target.value)}
             className="text-slate-900 font-bold px-3 py-2 rounded-lg text-sm w-48 outline-none"
           />
         </div>
         <div className="flex items-center space-x-3">
           <button
-            onClick={() => onSanctionDecision(application.id, sanctionAmt, 'REJECT')}
+            onClick={() => onSanctionDecision(application.id, Number(sanctionAmt), 'REJECT')}
             className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-xs font-bold rounded-lg transition"
           >
             Reject Application
           </button>
           <button
-            onClick={() => onSanctionDecision(application.id, sanctionAmt, 'APPROVE')}
+            onClick={() => onSanctionDecision(application.id, Number(sanctionAmt), 'APPROVE')}
+            disabled={!sanctionAmt || !Number.isFinite(Number(sanctionAmt)) || Number(sanctionAmt) <= 0}
             className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-xs font-bold rounded-lg transition"
           >
             Authorize Sanction Grant

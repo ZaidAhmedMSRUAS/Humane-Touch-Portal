@@ -23,7 +23,7 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
   const collegeName = application.collegeName || application.college || 'Institution';
   const courseName = application.courseName || application.course || 'Degree Program';
   const yearOfStudy = application.currentYearOfStudy || 'Current Academic Year';
-  const sanctionAmount = Number(application.sanctionedAmount || application.annualTuitionFee || 0);
+  const sanctionAmount = Number(application.sanctionedAmount || 0);
   const chequePayee = application.chequeInFavourOf || application.verificationReport?.chequePayeeVerified || collegeName;
   const chequeNumber = application.chequeNumber || 'Pending Admin Entry';
 
