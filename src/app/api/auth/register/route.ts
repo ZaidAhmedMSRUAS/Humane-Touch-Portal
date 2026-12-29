@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { validateAndCleanPhone, validateEmail, sanitizeText } from '@/lib/validation';
 import { UserRole } from '@prisma/client';
+import { hasPreviousApplicationForAadhaar } from '@/lib/applicationRenewal';
 
 export async function POST(req: Request) {
   try {
@@ -15,6 +16,11 @@ export async function POST(req: Request) {
     }
     const role = requestedRole as UserRole;
     const requiresApproval = role === UserRole.VOLUNTEER || role === UserRole.TRUSTEE;
+    const aadhaarNumber = String(body.aadhaarNumber || '').replace(/\D/g, '');
+
+    if (role === UserRole.STUDENT && !/^\d{12}$/.test(aadhaarNumber)) {
+      return NextResponse.json({ error: 'Student Aadhaar number must contain 12 digits.' }, { status: 400 });
+    }
 
     const cleanedName = sanitizeText(fullName, 100);
     if (!cleanedName || cleanedName.length < 3) {
@@ -44,6 +50,18 @@ export async function POST(req: Request) {
     if (!/^\d{6}$/.test(String(otpCode || ''))) return NextResponse.json({ error: 'Enter the six digit email OTP.' }, { status: 400 });
     const otp = await prisma.otpVerification.findFirst({ where: { identifier: emailCheck.cleaned, code: String(otpCode), type: 'EMAIL_VERIFY', expiresAt: { gt: new Date() } } });
     if (!otp) return NextResponse.json({ error: 'Email OTP is invalid or expired. Request a new code.' }, { status: 400 });
+
+    if (role === UserRole.STUDENT) {
+      if (await hasPreviousApplicationForAadhaar(aadhaarNumber)) {
+        return NextResponse.json(
+          {
+            code: 'RENEWAL_REQUIRED',
+            error: 'An application with this Aadhaar is already on record. Please sign in to the existing student account and submit a Renewal application. If you cannot sign in, use Forgot Password.',
+          },
+          { status: 409 }
+        );
+      }
+    }
 
     const existingPhone = await prisma.user.findFirst({
       where: { phone: phoneCheck.cleaned },

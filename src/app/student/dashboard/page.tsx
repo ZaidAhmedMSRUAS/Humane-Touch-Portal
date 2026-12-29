@@ -6,6 +6,7 @@ import AwardLetterModal from '@/components/documents/AwardLetterModal';
 
 export default function StudentDashboardPage() {
   const [application, setApplication] = useState<any | null>(null);
+  const [activeAcademicYear, setActiveAcademicYear] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Modals state
@@ -17,6 +18,7 @@ export default function StudentDashboardPage() {
     try {
       const res = await fetch('/api/student/application');
       const data = await res.json();
+      if (res.ok) setActiveAcademicYear(data.activeAcademicYear || null);
       if (res.ok && data.application) {
         setApplication(data.application);
       }
@@ -61,7 +63,7 @@ export default function StudentDashboardPage() {
         <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-4 shadow-sm">
           <h2 className="text-base font-black text-slate-900">No Application Found</h2>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            You have not submitted an application for the 2027-28 Udaan Scholarship cycle yet.
+            You have not submitted an application for the {activeAcademicYear || 'active'} Udaan Scholarship cycle yet.
           </p>
           <Link
             href="/student/apply"
@@ -72,6 +74,16 @@ export default function StudentDashboardPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {activeAcademicYear && application.academicYear !== activeAcademicYear && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold text-amber-900">
+                Applications are open for {activeAcademicYear}. Your existing application is for {application.academicYear || 'a previous cycle'}.
+              </p>
+              <Link href="/student/apply" className="w-fit rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-600">
+                Submit renewal application
+              </Link>
+            </div>
+          )}
           
           {/* Status & Grant Overview Card */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-6">

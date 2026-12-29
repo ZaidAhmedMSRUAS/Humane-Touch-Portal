@@ -16,8 +16,9 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
     year: 'numeric',
   });
 
-  const academicYear = academicYearForReference(application.academicYear || '2027-2028').replace('-', '–');
-  const refNumber = application.referenceNumber || `HT/${academicYear.replace('–', '-')}/${application.id ? application.id.slice(0, 4).toUpperCase() : '001'}`;
+  const academicYearValue = application.academicYear ? academicYearForReference(application.academicYear) : '';
+  const academicYear = academicYearValue ? academicYearValue.replace('-', '–') : 'Not recorded';
+  const refNumber = application.referenceNumber || `HT/${academicYearValue || 'UNASSIGNED'}/${application.id ? application.id.slice(0, 4).toUpperCase() : '001'}`;
   const studentName = application.student?.fullName || application.fullName || 'Scholarship Recipient';
   const collegeName = application.collegeName || application.college || 'Institution';
   const courseName = application.courseName || application.course || 'Degree Program';

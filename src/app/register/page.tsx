@@ -12,6 +12,7 @@ export default function RegisterPage() {
     password: '',
     confirmPassword: '',
     otpCode: '',
+    aadhaarNumber: '',
     accountType: 'STUDENT' as 'STUDENT' | 'VOLUNTEER' | 'TRUSTEE',
   });
 
@@ -75,6 +76,11 @@ export default function RegisterPage() {
       return;
     }
 
+    if (formData.accountType === 'STUDENT' && !/^\d{12}$/.test(formData.aadhaarNumber)) {
+      setError('Student Aadhaar number must contain 12 digits.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -87,6 +93,7 @@ export default function RegisterPage() {
           email: formData.email.trim().toLowerCase(),
           password: formData.password,
           otpCode: formData.otpCode,
+          aadhaarNumber: formData.aadhaarNumber,
           role: formData.accountType,
         }),
       });
@@ -168,6 +175,27 @@ export default function RegisterPage() {
             </div>
             <p className="text-[10px] text-slate-400 mt-1">Must start with 6, 7, 8, or 9 (no +91 or 0 prefix needed).</p>
           </div>
+
+          {formData.accountType === 'STUDENT' && (
+            <div>
+              <label htmlFor="student-aadhaar" className="block font-bold text-slate-700 mb-1">
+                Student Aadhaar Number <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="student-aadhaar"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={12}
+                required
+                placeholder="12 digit number"
+                value={formData.aadhaarNumber}
+                onChange={(e) => setFormData({ ...formData, aadhaarNumber: e.target.value.replace(/\D/g, '').slice(0, 12) })}
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono tracking-widest"
+              />
+              <p className="mt-1 text-[10px] text-slate-500">If this Aadhaar is already on an application, sign in to that account and apply for renewal instead.</p>
+            </div>
+          )}
 
           <div>
             <label className="block font-bold text-slate-700 mb-1">

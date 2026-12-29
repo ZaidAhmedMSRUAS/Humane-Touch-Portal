@@ -51,13 +51,18 @@ export default function ApplyPage() {
   const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [activeAcademicYear, setActiveAcademicYear] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     fetch('/api/student/application').then(async (res) => {
       if (!res.ok) return;
       const data = await res.json();
-      if (active && data.application) router.replace('/student/dashboard');
+      if (!active) return;
+      setActiveAcademicYear(data.activeAcademicYear || null);
+      if (data.application && data.application.academicYear === data.activeAcademicYear) {
+        router.replace('/student/dashboard');
+      }
     }).catch(() => undefined);
     return () => { active = false; };
   }, [router]);
@@ -176,7 +181,12 @@ export default function ApplyPage() {
         alert(`Application registered successfully! Reference Number: ${data.referenceNumber}`);
         router.push('/student/dashboard');
       } else {
-        setServerError(data.error || 'Failed to submit application.');
+        if (data.code === 'RENEWAL_REQUIRED') {
+          setFormData((current) => ({ ...current, applicationType: 'RENEWAL' }));
+          setServerError('Our records match this Aadhaar to an earlier application. Renewal has been selected; submit the form again to continue.');
+        } else {
+          setServerError(data.error || 'Failed to submit application.');
+        }
         if (data.missingDocuments) {
           setValidationWarnings(data.missingDocuments);
           document.getElementById('mandatory-documents-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -202,6 +212,7 @@ export default function ApplyPage() {
           <p className="text-xs text-slate-300 mt-1">
             All fields and uploads marked with (<span className="text-rose-400 font-bold">*</span>) are strictly compulsory, including both <strong className="text-amber-400">SSLC (10th)</strong> and <strong className="text-amber-400">PUC (12th)</strong> marks cards.
           </p>
+          <p className="mt-3 text-xs font-bold text-amber-300">Application cycle: {activeAcademicYear || 'Loading active cycle...'}</p>
         </div>
 
         {/* Validation Warnings Alert */}
@@ -222,7 +233,7 @@ export default function ApplyPage() {
         )}
 
         {serverError && (
-          <div className="p-4 bg-rose-100 border border-rose-300 rounded-2xl text-xs font-bold text-rose-900">
+          <div role="alert" className={`p-4 border rounded-2xl text-xs font-bold ${serverError.includes('Renewal has been selected') ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-100 border-rose-300 text-rose-900'}`}>
             âŒ {serverError}
           </div>
         )}

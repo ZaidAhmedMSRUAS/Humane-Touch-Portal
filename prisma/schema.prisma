@@ -67,6 +67,13 @@ model OtpVerification {
   @@index([identifier, type])
 }
 
+model AcademicYear {
+  id        String   @id @default(cuid())
+  year      String   @unique
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
 model Application {
   id                         String                @id @default(cuid())
   referenceNumber            String?               @unique
@@ -117,6 +124,8 @@ model Application {
   verificationReport         VerificationReport?
   createdAt                  DateTime              @default(now())
   updatedAt                  DateTime              @updatedAt
+
+  @@index([aadhaarNumber])
 }
 
 model VerificationReport {

@@ -44,7 +44,11 @@ export default function LoginPage() {
   const [regFullName, setRegFullName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regAadhaar, setRegAadhaar] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regOtpCode, setRegOtpCode] = useState('');
+  const [regOtpSent, setRegOtpSent] = useState(false);
+  const [regOtpLoading, setRegOtpLoading] = useState(false);
 
   // UI state
   const [showPassword, setShowPassword] = useState(false);
@@ -82,10 +86,42 @@ export default function LoginPage() {
     }
   };
 
+  const sendRegistrationOtp = async () => {
+    const email = regEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorMsg('Enter a valid email address before requesting your verification code.');
+      return;
+    }
+    setRegOtpLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/auth/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: email, type: 'EMAIL_VERIFY' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not send verification code.');
+      setRegOtpSent(true);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Could not send verification code.');
+    } finally {
+      setRegOtpLoading(false);
+    }
+  };
+
   // 2. Handle Student Registration -> Auto Login -> Go to /apply
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!/^\d{12}$/.test(regAadhaar)) {
+      setErrorMsg('Student Aadhaar number must contain 12 digits.');
+      return;
+    }
+    if (!/^\d{6}$/.test(regOtpCode)) {
+      setErrorMsg('Enter the six-digit email verification code.');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -98,6 +134,8 @@ export default function LoginPage() {
           phone: regPhone,
           email: regEmail,
           password: regPassword,
+          aadhaarNumber: regAadhaar,
+          otpCode: regOtpCode,
         }),
       });
 
@@ -295,6 +333,24 @@ export default function LoginPage() {
               <p className="text-xs text-slate-500 mt-0.5">Register below to begin your scholarship application.</p>
             </div>
 
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-slate-700 tracking-wider">
+                STUDENT AADHAAR NUMBER <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                required
+                maxLength={12}
+                placeholder="12-digit Aadhaar number"
+                value={regAadhaar}
+                onChange={(e) => setRegAadhaar(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                className="w-full rounded-2xl border border-blue-200/60 bg-[#eef4ff] px-4 py-3 font-mono text-sm font-semibold tracking-widest text-slate-900 outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <p className="text-[10px] text-slate-500">If an application already exists for this Aadhaar, sign in to that student account and submit a renewal.</p>
+            </div>
+
             {/* 1. Full Name */}
             <div className="space-y-1">
               <label className="block text-xs font-bold text-slate-700 tracking-wider">
@@ -346,6 +402,29 @@ export default function LoginPage() {
                   className="w-full bg-transparent outline-none font-semibold text-slate-900 text-sm placeholder:text-slate-400"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700 tracking-wider">
+                  EMAIL VERIFICATION CODE <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  value={regOtpCode}
+                  onChange={(e) => setRegOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full rounded-2xl border border-blue-200/60 bg-[#eef4ff] px-4 py-3 font-mono text-sm tracking-widest outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <button type="button" onClick={sendRegistrationOtp} disabled={regOtpLoading} className="rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white disabled:opacity-50">
+                {regOtpLoading ? 'Sending...' : regOtpSent ? 'Resend code' : 'Send code'}
+              </button>
+              {regOtpSent && <p className="col-span-2 text-[10px] font-semibold text-emerald-700">A verification code was sent to your email.</p>}
             </div>
 
             {/* 4. Password */}

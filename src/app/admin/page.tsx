@@ -8,10 +8,14 @@ import EditApplicationModal from '@/components/admin/EditApplicationModal';
 import { getDesignation } from '@/lib/designations';
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState<'applications' | 'users' | 'deletions'>('applications');
+  const [activeTab, setActiveTab] = useState<'applications' | 'users' | 'deletions' | 'academic-years'>('applications');
   const [applications, setApplications] = useState<any[]>([]);
   const [volunteers, setVolunteers] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [academicYearRecords, setAcademicYearRecords] = useState<{ id: string; year: string; isActive: boolean }[]>([]);
+  const [academicYearStart, setAcademicYearStart] = useState('');
+  const [academicYearSaving, setAcademicYearSaving] = useState(false);
+  const [academicYearError, setAcademicYearError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedAcademicYear, setSelectedAcademicYear] = useState('');
   const [selectedApplicationType, setSelectedApplicationType] = useState('');
@@ -52,8 +56,43 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const fetchAcademicYears = async () => {
+    try {
+      const res = await fetch('/api/admin/academic-years');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not load academic years.');
+      const years = data.years || [];
+      setAcademicYearRecords(years);
+      const activeYear = years.find((year: { isActive: boolean }) => year.isActive)?.year;
+      if (activeYear) setAcademicYearStart(String(Number(activeYear.slice(0, 4)) + 1));
+    } catch (error) {
+      setAcademicYearError(error instanceof Error ? error.message : 'Could not load academic years.');
+    }
+  };
+
+  const updateAcademicYear = async (payload: { action: string; startYear?: number; year?: string }) => {
+    setAcademicYearSaving(true);
+    setAcademicYearError(null);
+    try {
+      const res = await fetch('/api/admin/academic-years', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update academic year.');
+      await fetchAcademicYears();
+      setAcademicYearError(null);
+    } catch (error) {
+      setAcademicYearError(error instanceof Error ? error.message : 'Could not update academic year.');
+    } finally {
+      setAcademicYearSaving(false);
+    }
+  };
+
   useEffect(() => {
     fetchAdminData();
+    fetchAcademicYears();
   }, []);
 
   const academicYears = [...new Set(applications.map((app) => app.academicYear).filter(Boolean))].sort().reverse();
@@ -326,6 +365,14 @@ export default function AdminDashboardPage() {
           }`}
         >
           🗑️ Pending Deletions
+        </button>
+        <button
+          onClick={() => setActiveTab('academic-years')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+            activeTab === 'academic-years' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          📅 Academic Years
         </button>
       </div>
 
@@ -603,6 +650,80 @@ export default function AdminDashboardPage() {
 
       {/* Pending Deletions */}
       {activeTab === 'deletions' && <PendingDeletionsAdminPanel />}
+
+      {activeTab === 'academic-years' && (
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+          <div>
+            <h2 className="text-base font-black text-slate-900">Academic year management</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Creating the next cycle activates it immediately. New applications and reference numbers use the active year; existing documents keep their application year.
+            </p>
+          </div>
+
+          {academicYearError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800">
+              {academicYearError}
+            </p>
+          )}
+
+          <form
+            className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row sm:items-end"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void updateAcademicYear({ action: 'CREATE_AND_ACTIVATE', startYear: Number(academicYearStart) });
+            }}
+          >
+            <div className="flex-1">
+              <label htmlFor="academic-year-start" className="mb-1 block text-xs font-bold text-slate-700">Next cycle start year</label>
+              <input
+                id="academic-year-start"
+                type="number"
+                min="2000"
+                max="2098"
+                required
+                value={academicYearStart}
+                onChange={(event) => setAcademicYearStart(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-semibold"
+                placeholder="2028"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                The cycle will be {academicYearStart ? `${academicYearStart}-${Number(academicYearStart) + 1}` : 'YYYY-YYYY'}.
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={academicYearSaving || !academicYearStart}
+              className="rounded-xl bg-amber-500 px-5 py-3 text-xs font-black text-slate-950 hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {academicYearSaving ? 'Saving...' : 'Create and activate'}
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+            {academicYearRecords.map((record) => (
+              <div key={record.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold text-slate-900">{record.year}</p>
+                  <p className="text-[11px] text-slate-500">{record.isActive ? 'Active application cycle' : 'Inactive historical cycle'}</p>
+                </div>
+                {record.isActive ? (
+                  <span className="w-fit rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-800">ACTIVE</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={academicYearSaving}
+                    onClick={() => void updateAcademicYear({ action: 'ACTIVATE', year: record.year })}
+                    className="w-fit rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Activate cycle
+                  </button>
+                )}
+              </div>
+            ))}
+            {academicYearRecords.length === 0 && <p className="p-4 text-xs text-slate-500">No academic years are configured.</p>}
+          </div>
+        </section>
+      )}
 
       {/* 1. EDIT APPLICATION MODAL */}
       {editModalApp && (

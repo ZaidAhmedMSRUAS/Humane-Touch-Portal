@@ -15,8 +15,9 @@ export default function CertificatePDF({ application, onClose }: CertificateProp
   const courseName = application?.courseName || application?.course || 'B.Tech.';
   const yearOfStudy = application?.currentYearOfStudy || '3rd Year';
   const collegeName = application?.collegeName || application?.college || 'Bengaluru University / Institution';
-  const academicYear = academicYearForReference(application?.academicYear || '2027-2028').replace('-', '–');
-  const refNumber = application?.referenceNumber || `HT/${academicYear.replace('–', '-')}/${application?.id ? application.id.slice(0, 4).toUpperCase() : '0001'}`;
+  const academicYearValue = application?.academicYear ? academicYearForReference(application.academicYear) : '';
+  const academicYear = academicYearValue ? academicYearValue.replace('-', '–') : 'Not recorded';
+  const refNumber = application?.referenceNumber || `HT/${academicYearValue || 'UNASSIGNED'}/${application?.id ? application.id.slice(0, 4).toUpperCase() : '0001'}`;
 
   // Formatted date generator
   const getFormattedDate = () => {

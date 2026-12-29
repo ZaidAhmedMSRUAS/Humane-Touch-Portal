@@ -6,7 +6,9 @@ import { prisma } from '@/lib/prisma';
 import { generateApplicationRefNumber } from '@/lib/refGenerator';
 import { sanitizeAmount, sanitizeMarks, sanitizeText } from '@/lib/validation';
 import { ApplicationStatus, ApplicationType } from '@prisma/client';
-import { academicYearForReference, getCurrentAcademicYear } from '@/lib/academicYear';
+import { academicYearForReference } from '@/lib/academicYear';
+import { getCurrentAcademicYear } from '@/lib/currentAcademicYear';
+import { hasPreviousApplicationForAadhaar } from '@/lib/applicationRenewal';
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -24,7 +26,7 @@ export async function POST(req: Request) {
     if (body.applicationType !== ApplicationType.FRESH && body.applicationType !== ApplicationType.RENEWAL) {
       return NextResponse.json({ error: 'Select Fresh or Renewal as the application type.' }, { status: 400 });
     }
-    const academicYear = getCurrentAcademicYear();
+    const academicYear = await getCurrentAcademicYear();
     const existingApplication = await prisma.application.findFirst({ where: { studentId: userId, academicYear } });
     if (existingApplication) return NextResponse.json({ error: `You already have an application for ${academicYear}. Track it from your dashboard.`, applicationId: existingApplication.id }, { status: 409 });
 
@@ -74,6 +76,14 @@ export async function POST(req: Request) {
 
     const aadhaarNumber = String(body.aadhaarNumber || '').replace(/\s/g, '');
     if (!/^\d{12}$/.test(aadhaarNumber)) return NextResponse.json({ error: 'Aadhaar number must contain 12 digits.' }, { status: 400 });
+    if (body.applicationType === ApplicationType.FRESH) {
+      if (await hasPreviousApplicationForAadhaar(aadhaarNumber)) {
+        return NextResponse.json(
+          { code: 'RENEWAL_REQUIRED', error: 'This Aadhaar is already linked to an earlier application. Select Renewal to continue.' },
+          { status: 409 }
+        );
+      }
+    }
 
     const refNumber = await generateApplicationRefNumber(body.courseName, academicYearForReference(academicYear));
 

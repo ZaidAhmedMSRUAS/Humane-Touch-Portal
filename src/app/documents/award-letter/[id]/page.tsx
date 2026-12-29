@@ -30,7 +30,8 @@ export default async function AwardLetterPage({ params }: Props) {
   });
 
   const amount = application.sanctionedAmount || application.annualTuitionFee || 0;
-  const academicYear = academicYearForReference(application.academicYear || '2027-2028').replace('-', ' – ');
+  const academicYearReference = application.academicYear ? academicYearForReference(application.academicYear) : '';
+  const academicYear = academicYearReference ? academicYearReference.replace('-', ' – ') : 'Not recorded';
 
   return (
     <div className="min-h-screen bg-slate-100 py-10 print:bg-white print:py-0 flex flex-col items-center">
@@ -38,7 +39,7 @@ export default async function AwardLetterPage({ params }: Props) {
       {/* Top Action Bar */}
       <div className="w-full max-w-3xl flex justify-between items-center mb-6 px-4 print:hidden">
         <span className="text-xs font-bold text-slate-600 font-mono">
-          Ref ID: {application.referenceNumber || `HT/${academicYear.replace(' – ', '-')}/SANCTION`}
+          Ref ID: {application.referenceNumber || `HT/${academicYearReference || 'UNASSIGNED'}/SANCTION`}
         </span>
         <PrintButton />
       </div>
@@ -69,7 +70,7 @@ export default async function AwardLetterPage({ params }: Props) {
         {/* Date and Reference */}
         <div className="flex justify-between items-center mb-6 text-xs font-semibold">
           <div>
-            <strong>Sanction Ref:</strong> <span className="font-mono text-amber-800">{application.referenceNumber || `HT/${academicYear.replace(' – ', '-')}/DISBURSAL`}</span>
+            <strong>Sanction Ref:</strong> <span className="font-mono text-amber-800">{application.referenceNumber || `HT/${academicYearReference || 'UNASSIGNED'}/DISBURSAL`}</span>
           </div>
           <div>
             <strong>Date:</strong> {issueDate}

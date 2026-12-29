@@ -3,13 +3,16 @@ import AwardLetterTemplate from "@/components/documents/AwardLetterModal";
 import { academicYearForReference } from "@/lib/academicYear";
 
 export default function AdminDocumentView({ application }: { application: any }) {
+  const academicYearReference = application.academicYear
+    ? academicYearForReference(application.academicYear)
+    : '';
   const certificateData = {
     certificateId: `HT-${application.id}`,
     studentName: application.student.name,
     usn: application.student.usn,
     collegeName: application.student.college,
     course: application.student.course,
-    academicYear: application.academicYear || "2027-2028",
+    academicYear: application.academicYear || "Not recorded",
     scholarshipScheme: application.schemeName || "Higher Education Scholarship",
     awardedDate: new Date(application.approvedAt || Date.now()).toLocaleDateString("en-IN", {
       day: "numeric",
@@ -20,7 +23,7 @@ export default function AdminDocumentView({ application }: { application: any })
   };
 
   const awardLetterData = {
-    referenceNumber: application.referenceNumber || `HT/${academicYearForReference(application.academicYear || "2027-2028")}/${application.id}`,
+    referenceNumber: application.referenceNumber || `HT/${academicYearReference || "UNASSIGNED"}/${application.id}`,
     date: new Date().toLocaleDateString("en-IN", {
       day: "numeric",
       month: "long",
@@ -30,7 +33,7 @@ export default function AdminDocumentView({ application }: { application: any })
     usn: application.student.usn,
     course: application.student.course,
     collegeName: application.student.college,
-    academicYear: application.academicYear || "2027-2028",
+    academicYear: application.academicYear || "Not recorded",
     sanctionedAmount: application.amountSanctioned || 25000,
     paymentMode: "Direct College Fee Transfer",
     trusteeSignatoryName: "Managing Trustee",

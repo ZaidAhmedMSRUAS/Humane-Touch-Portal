@@ -9,6 +9,7 @@
         "start": "next start",
         "lint": "next lint",
         "db:academic-year": "prisma db execute --file prisma/migrations/20261115000000_add_academic_year/migration.sql --schema prisma/schema.prisma",
+        "db:migrate:deploy": "prisma migrate deploy",
         "db:push": "prisma db push",
         "db:studio": "prisma studio",
         "db:seed": "ts-node prisma/seed.ts"

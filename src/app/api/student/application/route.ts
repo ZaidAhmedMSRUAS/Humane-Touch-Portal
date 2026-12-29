@@ -5,23 +5,28 @@ import { prisma } from '@/lib/prisma';
 import { generateApplicationRefNumber } from '@/lib/refGenerator';
 import { sanitizeAmount, sanitizeMarks, sanitizeText } from '@/lib/validation';
 import { ApplicationStatus, ApplicationType } from '@prisma/client';
-import { academicYearForReference, getCurrentAcademicYear } from '@/lib/academicYear';
+import { academicYearForReference } from '@/lib/academicYear';
+import { getCurrentAcademicYear } from '@/lib/currentAcademicYear';
+import { hasPreviousApplicationForAadhaar } from '@/lib/applicationRenewal';
 
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) return NextResponse.json({ error: 'Please log in.' }, { status: 401 });
     const userId = (session.user as any).id;
-    const application = await prisma.application.findFirst({
-      where: { studentId: userId },
-      include: {
-        student: { select: { id: true, fullName: true, phone: true, email: true } },
-        assignedVolunteer: { select: { fullName: true } },
-        verificationReport: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    return NextResponse.json({ success: true, application });
+    const [application, activeAcademicYear] = await Promise.all([
+      prisma.application.findFirst({
+        where: { studentId: userId },
+        include: {
+          student: { select: { id: true, fullName: true, phone: true, email: true } },
+          assignedVolunteer: { select: { fullName: true } },
+          verificationReport: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      getCurrentAcademicYear(),
+    ]);
+    return NextResponse.json({ success: true, application, activeAcademicYear });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Could not load application.' }, { status: 500 });
   }
@@ -36,7 +41,7 @@ export async function POST(req: Request) {
 
     const userId = (session.user as any).id;
     const body = await req.json();
-    const academicYear = getCurrentAcademicYear();
+    const academicYear = await getCurrentAcademicYear();
 
     if (body.applicationType !== ApplicationType.FRESH && body.applicationType !== ApplicationType.RENEWAL) {
       return NextResponse.json({ error: 'Select Fresh or Renewal as the application type.' }, { status: 400 });
@@ -73,6 +78,14 @@ export async function POST(req: Request) {
 
     const aadhaarNumber = String(body.aadhaarNumber || '').replace(/\s/g, '');
     if (!/^\d{12}$/.test(aadhaarNumber)) return NextResponse.json({ error: 'Aadhaar number must contain 12 digits.' }, { status: 400 });
+    if (body.applicationType === ApplicationType.FRESH) {
+      if (await hasPreviousApplicationForAadhaar(aadhaarNumber)) {
+        return NextResponse.json(
+          { code: 'RENEWAL_REQUIRED', error: 'This Aadhaar is already linked to an earlier application. Select Renewal to continue.' },
+          { status: 409 }
+        );
+      }
+    }
 
     const refNumber = await generateApplicationRefNumber(body.courseName, academicYearForReference(academicYear));
 
