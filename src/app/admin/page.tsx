@@ -5,10 +5,11 @@ import PendingDeletionsAdminPanel from '@/components/admin/PendingDeletionsAdmin
 import CertificateModal from '@/components/documents/CertificateModal';
 import AwardLetterModal from '@/components/documents/AwardLetterModal';
 import EditApplicationModal from '@/components/admin/EditApplicationModal';
+import ApprovedDocumentsExport from '@/components/admin/ApprovedDocumentsExport';
 import { getDesignation } from '@/lib/designations';
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState<'applications' | 'users' | 'deletions' | 'academic-years'>('applications');
+  const [activeTab, setActiveTab] = useState<'applications' | 'users' | 'deletions' | 'academic-years' | 'approved-documents'>('applications');
   const [applications, setApplications] = useState<any[]>([]);
   const [volunteers, setVolunteers] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -159,6 +160,12 @@ export default function AdminDashboardPage() {
       { label: 'Current Study Year', value: (app) => app.currentYearOfStudy },
       { label: 'Previous Score (%)', value: (app) => app.previousScoreMarks },
       { label: 'Parent / Guardian', value: (app) => app.parentName },
+      { label: 'SSLC Marks Card Link', value: (app) => app.sslcMarksCardUrl },
+      { label: 'PUC Marks Card Link', value: (app) => app.pucMarksCardUrl },
+      { label: 'Previous Marks Card Link', value: (app) => app.marksCardUrl },
+      { label: 'Income Certificate Link', value: (app) => app.incomeCertUrl },
+      { label: 'Fee Demand Note Link', value: (app) => app.feeDemandUrl },
+      { label: 'Student ID Proof Link', value: (app) => app.idProofUrl },
       { label: 'Household Category', value: (app) => app.householdCategory },
       { label: 'Family Annual Income', value: (app) => app.familyAnnualIncome },
       { label: 'Application Status', value: (app) => app.status },
@@ -387,7 +394,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         <button
           onClick={() => setActiveTab('applications')}
           className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
@@ -419,6 +426,14 @@ export default function AdminDashboardPage() {
           }`}
         >
           📅 Academic Years
+        </button>
+        <button
+          onClick={() => setActiveTab('approved-documents')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+            activeTab === 'approved-documents' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          🏅 Approved Documents
         </button>
       </div>
 
@@ -724,6 +739,8 @@ export default function AdminDashboardPage() {
 
       {/* Pending Deletions */}
       {activeTab === 'deletions' && <PendingDeletionsAdminPanel />}
+
+      {activeTab === 'approved-documents' && <ApprovedDocumentsExport applications={applications} />}
 
       {activeTab === 'academic-years' && (
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
