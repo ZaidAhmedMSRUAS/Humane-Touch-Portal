@@ -36,7 +36,7 @@ function documentReference(application: ApprovedApplication) {
 
 export default function ApprovedDocumentsExport({ applications }: ApprovedDocumentsExportProps) {
   const [selectedYear, setSelectedYear] = useState('');
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<'award' | 'certificate' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const documentNodes = useRef(new Map<string, HTMLDivElement>());
   const approvedApplications = applications.filter((application) => application.status === 'APPROVED');
@@ -45,47 +45,45 @@ export default function ApprovedDocumentsExport({ applications }: ApprovedDocume
     .filter((application) => !selectedYear || application.academicYear === selectedYear)
     .sort((a, b) => (a.student?.fullName || '').localeCompare(b.student?.fullName || ''));
 
-  const downloadCombinedPdf = async () => {
+  const downloadPdf = async (type: 'award' | 'certificate') => {
     if (matchingApplications.length === 0 || downloading) return;
-    setDownloading(true);
+    setDownloading(type);
     setError(null);
     try {
       const html2pdf = (await import('html2pdf.js')).default;
       const { jsPDF } = await import('jspdf');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      const orientation = type === 'award' ? 'portrait' : 'landscape';
+      const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true });
       let pageCount = 0;
 
       for (const application of matchingApplications) {
-        for (const type of ['award', 'certificate'] as const) {
-          const element = documentNodes.current.get(`${application.id}:${type}`);
-          if (!element) throw new Error(`Could not prepare the ${type} for ${application.student?.fullName || 'a student'}.`);
-          const orientation = type === 'award' ? 'portrait' : 'landscape';
-          const canvas = await html2pdf()
-            .set({
-              html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
-              jsPDF: { unit: 'mm', format: 'a4', orientation },
-            })
-            .from(element)
-            .toCanvas()
-            .get('canvas');
+        const element = documentNodes.current.get(`${application.id}:${type}`);
+        if (!element) throw new Error(`Could not prepare the ${type} for ${application.student?.fullName || 'a student'}.`);
+        const canvas = await html2pdf()
+          .set({
+            html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation },
+          })
+          .from(element)
+          .toCanvas()
+          .get('canvas');
 
-          if (pageCount > 0) pdf.addPage('a4', orientation);
-          const width = pdf.internal.pageSize.getWidth();
-          const height = pdf.internal.pageSize.getHeight();
-          pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, width, height, undefined, 'FAST');
-          canvas.width = 0;
-          canvas.height = 0;
-          pageCount += 1;
-        }
+        if (pageCount > 0) pdf.addPage('a4', orientation);
+        const width = pdf.internal.pageSize.getWidth();
+        const height = pdf.internal.pageSize.getHeight();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, width, height, undefined, 'FAST');
+        canvas.width = 0;
+        canvas.height = 0;
+        pageCount += 1;
       }
 
       const cycle = selectedYear ? selectedYear.replace(/[^a-zA-Z0-9-]/g, '') : 'all-years';
-      pdf.save(`humane-touch-approved-documents-${cycle}.pdf`);
+      pdf.save(`humane-touch-approved-${type === 'award' ? 'award-letters' : 'certificates'}-${cycle}.pdf`);
     } catch (cause) {
-      console.error('Combined award-document PDF generation failed:', cause);
-      setError(cause instanceof Error ? cause.message : 'Could not generate the combined PDF. Please try again.');
+      console.error(`Approved ${type} PDF generation failed:`, cause);
+      setError(cause instanceof Error ? cause.message : `Could not generate the ${type} PDF. Please try again.`);
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   };
 
@@ -94,7 +92,7 @@ export default function ApprovedDocumentsExport({ applications }: ApprovedDocume
       <div>
         <h2 className="text-base font-black text-slate-900">Approved students’ award documents</h2>
         <p className="mt-1 text-xs text-slate-500">
-          Download one PDF containing an award letter and certificate for each approved student. Each document is on its own page.
+          Download award letters or certificates as separate PDFs. Each approved student’s document is on its own page.
         </p>
       </div>
 
@@ -112,18 +110,28 @@ export default function ApprovedDocumentsExport({ applications }: ApprovedDocume
           </select>
           <p className="mt-1 text-[11px] text-slate-500">{matchingApplications.length} approved student{matchingApplications.length === 1 ? '' : 's'} included</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void downloadCombinedPdf()}
-          disabled={downloading || matchingApplications.length === 0}
-          className="rounded-xl bg-amber-500 px-5 py-3 text-xs font-black text-slate-950 hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {downloading ? 'Generating combined PDF…' : 'Download award letters + certificates'}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => void downloadPdf('award')}
+            disabled={downloading !== null || matchingApplications.length === 0}
+            className="rounded-xl bg-amber-500 px-5 py-3 text-xs font-black text-slate-950 hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {downloading === 'award' ? 'Generating award letters PDF…' : 'Download award letters PDF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void downloadPdf('certificate')}
+            disabled={downloading !== null || matchingApplications.length === 0}
+            className="rounded-xl bg-slate-900 px-5 py-3 text-xs font-black text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {downloading === 'certificate' ? 'Generating certificates PDF…' : 'Download certificates PDF'}
+          </button>
+        </div>
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800">{error}</p>}
-      {!downloading && matchingApplications.length === 0 && (
+      {downloading === null && matchingApplications.length === 0 && (
         <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">No approved students found for this selection.</p>
       )}
 
