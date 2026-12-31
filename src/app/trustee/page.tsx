@@ -304,6 +304,7 @@ export default function TrusteeDashboardPage() {
       {interviewModalApp && (
         <TrusteeInterviewModal
           app={interviewModalApp}
+          trusteeName={session?.user?.name || 'Trustee'}
           onClose={() => setInterviewModalApp(null)}
           onSuccess={() => fetchApplications()}
         />

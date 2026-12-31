@@ -5,9 +5,10 @@ import { academicYearForReference } from '@/lib/academicYear';
 interface CertificateProps {
   application: any;
   onClose: () => void;
+  exportId?: string;
 }
 
-export default function CertificatePDF({ application, onClose }: CertificateProps) {
+export default function CertificatePDF({ application, onClose, exportId }: CertificateProps) {
   const [downloading, setDownloading] = useState(false);
 
   // Dynamic candidate details
@@ -74,7 +75,10 @@ export default function CertificatePDF({ application, onClose }: CertificateProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+      style={exportId ? { left: 0, top: 0, transform: 'translateX(-110%)' } : undefined}
+    >
       
       {/* Strict 1-Page A4 Landscape Print Engine */}
       <style jsx global>{`
@@ -87,7 +91,7 @@ export default function CertificatePDF({ application, onClose }: CertificateProp
             visibility: hidden;
             background: #ffffff !important;
           }
-          #certificate-render-wrapper {
+          #${exportId || 'certificate-render-wrapper'} {
             visibility: visible;
             position: fixed;
             left: 0;
@@ -97,7 +101,7 @@ export default function CertificatePDF({ application, onClose }: CertificateProp
             margin: 0;
             padding: 0;
           }
-          #printable-certificate {
+          #${exportId ? `${exportId}-page` : 'printable-certificate'} {
             width: 297mm !important;
             height: 210mm !important;
             box-shadow: none !important;
@@ -130,11 +134,11 @@ export default function CertificatePDF({ application, onClose }: CertificateProp
         {/* Certificate Display Canvas */}
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-8 bg-slate-900 flex justify-center items-start">
           
-          <div id="certificate-render-wrapper" className="flex justify-center items-center">
+          <div id={exportId || 'certificate-render-wrapper'} className="flex justify-center items-center">
             
             {/* Fixed A4 Landscape Canvas (1050px x 742px) */}
             <div 
-              id="printable-certificate"
+              id={exportId ? `${exportId}-page` : 'printable-certificate'}
               className="relative bg-[#071126] p-8 overflow-hidden select-none flex flex-col justify-between text-slate-800"
               style={{
                 width: '1050px',

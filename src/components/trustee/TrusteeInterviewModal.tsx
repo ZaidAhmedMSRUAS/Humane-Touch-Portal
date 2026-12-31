@@ -3,12 +3,12 @@ import React, { useState } from 'react';
 
 interface Props {
   app: any;
+  trusteeName: string;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export default function TrusteeInterviewModal({ app, onClose, onSuccess }: Props) {
-  const [trusteeName, setTrusteeName] = useState('Tazaiyun Oomer');
+export default function TrusteeInterviewModal({ app, trusteeName, onClose, onSuccess }: Props) {
   const [interviewScore, setInterviewScore] = useState('85');
   const [sanctionedAmount, setSanctionedAmount] = useState('');
   const [interviewNotes, setInterviewNotes] = useState(
@@ -33,7 +33,6 @@ export default function TrusteeInterviewModal({ app, onClose, onSuccess }: Props
         body: JSON.stringify({
           applicationId: app.id,
           decision,
-          trusteeName,
           interviewScore,
           interviewNotes,
           sanctionedAmount: Number(sanctionedAmount),
@@ -114,18 +113,8 @@ export default function TrusteeInterviewModal({ app, onClose, onSuccess }: Props
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Presiding Trustee <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={trusteeName}
-                onChange={(e) => setTrusteeName(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:ring-2 focus:ring-amber-500"
-              >
-                <option value="Tazaiyun Oomer">Tazaiyun Oomer (Secretary & Trustee)</option>
-                <option value="Nazia Masood">Nazia Masood (Trustee)</option>
-                <option value="Zaiba Abdulla">Zaiba Abdulla (Trustee)</option>
-              </select>
+              <p className="mb-1 font-bold text-slate-700">Presiding Trustee</p>
+              <p className="w-full rounded-xl border border-slate-200 bg-slate-100 p-2.5 font-bold text-slate-800">{trusteeName}</p>
             </div>
 
             <div>

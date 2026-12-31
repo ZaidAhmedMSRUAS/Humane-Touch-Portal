@@ -20,6 +20,32 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [otpSent, setOtpSent] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
+  const [aadhaarCheck, setAadhaarCheck] = useState<'idle' | 'checking' | 'clear' | 'blocked' | 'existing'>('idle');
+
+  const checkAadhaar = async (aadhaarNumber: string): Promise<'clear' | 'blocked' | 'existing' | 'unavailable'> => {
+    if (!/^\d{12}$/.test(aadhaarNumber)) {
+      setAadhaarCheck('idle');
+      return 'clear';
+    }
+
+    setAadhaarCheck('checking');
+    try {
+      const res = await fetch('/api/auth/blocked-student', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aadhaarNumber }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not verify this Aadhaar number.');
+      const status = data.blocked ? 'blocked' : data.applicationExists ? 'existing' : 'clear';
+      setAadhaarCheck(status);
+      return status;
+    } catch (err: any) {
+      setAadhaarCheck('idle');
+      setError(err.message || 'Could not verify this Aadhaar number.');
+      return 'unavailable';
+    }
+  };
 
   const sendOtp = async () => {
     const email = formData.email.trim().toLowerCase();
@@ -79,6 +105,18 @@ export default function RegisterPage() {
     if (formData.accountType === 'STUDENT' && !/^\d{12}$/.test(formData.aadhaarNumber)) {
       setError('Student Aadhaar number must contain 12 digits.');
       return;
+    }
+
+    if (formData.accountType === 'STUDENT') {
+      const aadhaarStatus = await checkAadhaar(formData.aadhaarNumber);
+      if (aadhaarStatus === 'blocked') {
+        setError('Registration cannot continue because this Aadhaar number is blocked. Please contact Humane Touch Trust.');
+        return;
+      }
+      if (aadhaarStatus === 'existing') {
+        setError('An application with this Aadhaar is already on record. Sign in to the existing student account and apply for renewal instead.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -190,10 +228,25 @@ export default function RegisterPage() {
                 required
                 placeholder="12 digit number"
                 value={formData.aadhaarNumber}
-                onChange={(e) => setFormData({ ...formData, aadhaarNumber: e.target.value.replace(/\D/g, '').slice(0, 12) })}
+                onChange={(e) => {
+                  setFormData({ ...formData, aadhaarNumber: e.target.value.replace(/\D/g, '').slice(0, 12) });
+                  setAadhaarCheck('idle');
+                  setError(null);
+                }}
+                onBlur={() => void checkAadhaar(formData.aadhaarNumber)}
                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono tracking-widest"
               />
-              <p className="mt-1 text-[10px] text-slate-500">If this Aadhaar is already on an application, sign in to that account and apply for renewal instead.</p>
+              <p className={`mt-1 text-[10px] ${aadhaarCheck === 'blocked' ? 'font-bold text-rose-700' : aadhaarCheck === 'clear' ? 'text-emerald-700' : 'text-slate-500'}`}>
+                {aadhaarCheck === 'checking'
+                  ? 'Checking Aadhaar eligibility…'
+                  : aadhaarCheck === 'blocked'
+                  ? 'This Aadhaar is blocked and cannot be registered.'
+                  : aadhaarCheck === 'existing'
+                  ? 'An application with this Aadhaar is already on record. Sign in to your existing account and apply for renewal.'
+                  : aadhaarCheck === 'clear'
+                  ? 'This Aadhaar is eligible for registration.'
+                  : 'If this Aadhaar is already on an application, sign in to that account and apply for renewal instead.'}
+              </p>
             </div>
           )}
 

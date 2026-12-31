@@ -5,9 +5,10 @@ import { academicYearForReference } from '@/lib/academicYear';
 interface LetterProps {
   application: any;
   onClose: () => void;
+  exportId?: string;
 }
 
-export default function SanctionLetterPDF({ application, onClose }: LetterProps) {
+export default function SanctionLetterPDF({ application, onClose, exportId }: LetterProps) {
   const [downloading, setDownloading] = useState(false);
 
   const currentDate = new Date().toLocaleDateString('en-IN', {
@@ -59,7 +60,10 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+      style={exportId ? { left: 0, top: 0, transform: 'translateX(-110%)' } : undefined}
+    >
       
       {/* 1-Page A4 Portrait Print Styles */}
       <style>{`
@@ -72,7 +76,7 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
             visibility: hidden;
             background: #ffffff !important;
           }
-          #printable-letter-wrapper {
+          #${exportId || 'printable-letter-wrapper'} {
             visibility: visible;
             position: fixed;
             left: 0;
@@ -82,7 +86,7 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
             margin: 0;
             padding: 0;
           }
-          #printable-sanction-letter {
+          #${exportId ? `${exportId}-page` : 'printable-sanction-letter'} {
             width: 210mm !important;
             height: 297mm !important;
             box-shadow: none !important;
@@ -110,11 +114,11 @@ export default function SanctionLetterPDF({ application, onClose }: LetterProps)
         {/* Letter Preview Container */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/90 flex justify-center items-start">
           
-          <div id="printable-letter-wrapper" className="flex justify-center items-center">
+          <div id={exportId || 'printable-letter-wrapper'} className="flex justify-center items-center">
             
             {/* Fixed A4 Portrait Canvas (794px x 1120px) */}
             <div 
-              id="printable-sanction-letter" 
+              id={exportId ? `${exportId}-page` : 'printable-sanction-letter'}
               className="bg-white px-10 py-8 shadow-2xl border border-slate-200 relative text-slate-800 font-serif leading-relaxed text-xs sm:text-[13px] flex flex-col justify-between select-none"
               style={{
                 width: '794px',

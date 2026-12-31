@@ -22,6 +22,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Student Aadhaar number must contain 12 digits.' }, { status: 400 });
     }
 
+    if (role === UserRole.STUDENT) {
+      const blockedStudent = await prisma.blockedStudent.findUnique({
+        where: { aadhaarNumber },
+        select: { id: true },
+      });
+      if (blockedStudent) {
+        return NextResponse.json(
+          { error: 'Registration cannot continue because this Aadhaar number is blocked. Please contact Humane Touch Trust.' },
+          { status: 403 }
+        );
+      }
+    }
+
     const cleanedName = sanitizeText(fullName, 100);
     if (!cleanedName || cleanedName.length < 3) {
       return NextResponse.json(

@@ -15,13 +15,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Trustee authorization required.' }, { status: 403 });
     }
 
-    const { applicationId, sanctionedAmount, interviewScore, interviewNotes, trusteeName, decision } = await req.json();
+    const { applicationId, sanctionedAmount, interviewScore, interviewNotes, decision } = await req.json();
 
     if (!applicationId) {
       return NextResponse.json({ error: 'Application ID is required.' }, { status: 400 });
     }
 
-    const currentTrustee = trusteeName || session.user.name || 'Board of Trustees';
+    const currentTrustee = session.user.name || 'Board of Trustees';
     const eligible = await prisma.application.findFirst({ where: { id: applicationId, status: ApplicationStatus.TRUSTEE_INTERVIEW } });
     if (!eligible) return NextResponse.json({ error: 'This application has not completed volunteer verification.' }, { status: 409 });
 
